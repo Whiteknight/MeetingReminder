@@ -43,7 +43,12 @@ public record CalendarNotificationRules(
         if (NotificationWindowStart is null || NotificationWindowEnd is null)
             return true;
 
-        var timeOfDay = currentTime.TimeOfDay;
+        // The window bounds are local wall-clock times as configured by the user.
+        // currentTime is UTC throughout the domain, so convert to local before comparing.
+        var localTime = currentTime.Kind == DateTimeKind.Utc
+            ? TimeZoneInfo.ConvertTimeFromUtc(currentTime, TimeZoneInfo.Local)
+            : currentTime;
+        var timeOfDay = localTime.TimeOfDay;
 
         // Handle normal case where start < end (e.g., 9:00 AM to 5:00 PM)
         if (NotificationWindowStart.Value <= NotificationWindowEnd.Value)
