@@ -313,11 +313,8 @@ public class CalendarPollingServiceTests
     // -------------------------------------------------------------------------
 
     [Test]
-    public async Task PollCycle_QueryStartTime_IsLocalMidnightInUtc()
+    public async Task PollCycle_QueryStartTime_IsUtcNow()
     {
-        // _baseTime is 2026-08-06 14:00 UTC.
-        // Local midnight for that instant depends on the machine's timezone, but the
-        // StartTime must be <= UtcNow and have Kind=Utc.
         var capturingSource = new QueryCapturingCalendarSource("test");
         var fetchCalendarEvents = new FetchCalendarEvents([capturingSource]);
         using var service = new CalendarPollingService(
@@ -333,12 +330,7 @@ public class CalendarPollingServiceTests
 
         var query = capturingSource.LastQuery!.Value;
         query.StartTime.Kind.Should().Be(DateTimeKind.Utc);
-        // Start must be midnight local time, so it is <= UtcNow (cannot be in the future)
-        query.StartTime.Should().BeOnOrBefore(_baseTime);
-        // Start must be within 24 hours before UtcNow (it is today's midnight, not yesterday's)
-        query.StartTime.Should().BeOnOrAfter(_baseTime.AddHours(-24));
-        // Confirm it really is midnight in the expressed UTC value when shifted back to local
-        query.StartTime.ToLocalTime().TimeOfDay.Should().Be(TimeSpan.Zero);
+        query.StartTime.Should().Be(_baseTime);
     }
 
     [Test]
@@ -359,7 +351,6 @@ public class CalendarPollingServiceTests
 
         var query = capturingSource.LastQuery!.Value;
         query.EndTime.Kind.Should().Be(DateTimeKind.Utc);
-        // End-of-day local is 23:59:59; when converted back to local it must reflect that
         var endLocal = query.EndTime.ToLocalTime();
         endLocal.Hour.Should().Be(23);
         endLocal.Minute.Should().Be(59);
@@ -367,7 +358,7 @@ public class CalendarPollingServiceTests
     }
 
     [Test]
-    public async Task PollCycle_QueryRange_SpansExactlyOneLocalDay()
+    public async Task PollCycle_QueryStartTime_IsBeforeEndTime()
     {
         var capturingSource = new QueryCapturingCalendarSource("test");
         var fetchCalendarEvents = new FetchCalendarEvents([capturingSource]);
@@ -383,9 +374,7 @@ public class CalendarPollingServiceTests
         await service.StopAsync();
 
         var query = capturingSource.LastQuery!.Value;
-        var span = query.EndTime - query.StartTime;
-        // Midnight to 23:59:59 = 86399 seconds, regardless of timezone offset
-        span.Should().Be(TimeSpan.FromSeconds(86399));
+        query.StartTime.Should().BeBefore(query.EndTime);
     }
 
     private sealed class QueryCapturingCalendarSource : ICalendarSource

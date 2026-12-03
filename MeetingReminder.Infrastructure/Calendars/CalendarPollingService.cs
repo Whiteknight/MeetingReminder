@@ -117,7 +117,7 @@ public class CalendarPollingService : ICalendarPollingService
             _pollingSchedule.SetNextFetchAt(_timeProvider.UtcNow + _pollingInterval);
 
             var query = new FetchCalendarEventsQuery(
-                StartTime: BuildLocalDayStartUtc(_timeProvider.UtcNow),
+                StartTime: _timeProvider.UtcNow,
                 EndTime: BuildLocalDayEndUtc(_timeProvider.UtcNow));
 
             var result = await _fetchCalendarEvents.Fetch(query, cancellationToken)
@@ -130,17 +130,6 @@ public class CalendarPollingService : ICalendarPollingService
         {
             _pollLock.Release();
         }
-    }
-
-    /// <summary>
-    /// Returns the UTC instant corresponding to local midnight (start of today) for the
-    /// calendar day that contains <paramref name="utcNow"/> in the system local timezone.
-    /// </summary>
-    private static DateTime BuildLocalDayStartUtc(DateTime utcNow)
-    {
-        var localNow = new DateTimeOffset(utcNow, TimeSpan.Zero).ToLocalTime();
-        var localMidnight = new DateTimeOffset(localNow.Year, localNow.Month, localNow.Day, 0, 0, 0, localNow.Offset);
-        return localMidnight.UtcDateTime;
     }
 
     /// <summary>
