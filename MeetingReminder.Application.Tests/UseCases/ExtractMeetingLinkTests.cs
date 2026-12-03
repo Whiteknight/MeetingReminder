@@ -305,16 +305,71 @@ public class ExtractMeetingLinkTests
         }
 
         [Test]
-        public void WithLinksInBothDescriptionAndLocation_PrioritizesVideoConferencing()
+        public void WithGenericUrlInLocationAndVideoLinkInDescription_PrioritizesLocation()
+        {
+            // Location has only a generic URL, but description has a Zoom link.
+            // Location wins because it was set intentionally.
+            var query = new ExtractMeetingLinkQuery(
+                "Join Zoom: https://zoom.us/j/987654321",
+                "https://example.com/room/42");
+
+            var result = ExtractMeetingLink.Extract(query);
+
+            result.IsSuccess.Should().BeTrue();
+            var link = result.Match(l => l, _ => null!);
+            link.Should().BeOfType<OtherLink>();
+            link.Url.Should().Be("https://example.com/room/42");
+        }
+
+        [Test]
+        public void WithVideoLinkInLocationAndDifferentVideoLinkInDescription_PrioritizesLocation()
         {
             var query = new ExtractMeetingLinkQuery(
-                "Agenda at https://docs.google.com/doc/123",
-                "https://zoom.us/j/987654321");
+                "Backup: https://zoom.us/j/111111111",
+                "https://meet.google.com/abc-defg-hij");
+
+            var result = ExtractMeetingLink.Extract(query);
+
+            result.IsSuccess.Should().BeTrue();
+            result.Match(l => l, _ => null!).Should().BeOfType<GoogleMeetLink>();
+        }
+
+        [Test]
+        public void WithNoLinkInLocationAndVideoLinkInDescription_FallsBackToDescription()
+        {
+            var query = new ExtractMeetingLinkQuery(
+                "Join Zoom: https://zoom.us/j/987654321",
+                "Conference Room B");
 
             var result = ExtractMeetingLink.Extract(query);
 
             result.IsSuccess.Should().BeTrue();
             result.Match(l => l, _ => null!).Should().BeOfType<ZoomLink>();
+        }
+
+        [Test]
+        public void WithNullLocationAndLinkInDescription_FallsBackToDescription()
+        {
+            var query = new ExtractMeetingLinkQuery(
+                "https://meet.google.com/abc-defg-hij",
+                null);
+
+            var result = ExtractMeetingLink.Extract(query);
+
+            result.IsSuccess.Should().BeTrue();
+            result.Match(l => l, _ => null!).Should().BeOfType<GoogleMeetLink>();
+        }
+
+        [Test]
+        public void WithNoLinkInEitherField_ReturnsError()
+        {
+            var query = new ExtractMeetingLinkQuery(
+                "Weekly team sync",
+                "Conference Room B");
+
+            var result = ExtractMeetingLink.Extract(query);
+
+            result.IsError.Should().BeTrue();
         }
     }
 }

@@ -20,17 +20,28 @@ public static partial class ExtractMeetingLink
 {
     /// <summary>
     /// Extracts a meeting link from the provided query.
+    /// Location is searched first: if it contains any URL, that is used as the meeting link.
+    /// If location yields nothing, the description is searched as a fallback.
+    /// Within each field, video-conferencing links (Google Meet, Zoom, Teams) take priority
+    /// over generic URLs.
     /// </summary>
     /// <param name="query">The query containing description and location text</param>
     /// <returns>A Result containing the extracted MeetingLink or an error if none found</returns>
     public static Result<MeetingLink, Error> Extract(ExtractMeetingLinkQuery query)
     {
-        var rawText = CombineSearchText(query.Description, query.Location);
+        var locationResult = ExtractFromField(query.Location);
+        if (locationResult.IsSuccess)
+            return locationResult;
 
-        if (string.IsNullOrWhiteSpace(rawText))
+        return ExtractFromField(query.Description);
+    }
+
+    private static Result<MeetingLink, Error> ExtractFromField(string? fieldText)
+    {
+        if (string.IsNullOrWhiteSpace(fieldText))
             return NoMeetingLinkFound.Instance;
 
-        var searchText = UrlDefenseDecoder.UnwrapAll(rawText);
+        var searchText = UrlDefenseDecoder.UnwrapAll(fieldText);
 
         return Result.First(
             searchText,
@@ -40,9 +51,6 @@ public static partial class ExtractMeetingLink
             ExtractGenericUrl
         );
     }
-
-    private static string CombineSearchText(string? description, string? location)
-        => $"{description ?? string.Empty} {location ?? string.Empty}";
 
     private static Result<MeetingLink, Error> ExtractGoogleMeet(string searchText)
     {
